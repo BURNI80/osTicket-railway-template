@@ -1,0 +1,9 @@
+.git
+.gitignore
+.env
+.env.example
+*.md
+LICENSE
+.vscode
+.idea
+docker-compose.yml

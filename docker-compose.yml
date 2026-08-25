@@ -1,0 +1,77 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mariadb:11.4
+    container_name: osticket-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${DB_NAME:-osticket}
+      MYSQL_USER: ${DB_USER:-osticket}
+      MYSQL_PASSWORD: ${DB_PASS:-osticketpassword}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - osticket-net
+
+  osticket:
+    build: ./osticket
+    container_name: osticket-web
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-osticket}
+      DB_USER: ${DB_USER:-osticket}
+      DB_PASS: ${DB_PASS:-osticketpassword}
+      DB_PREFIX: ${DB_PREFIX:-ost_}
+      INSTALL_NAME: ${INSTALL_NAME:-My Helpdesk}
+      INSTALL_EMAIL: ${INSTALL_EMAIL:-admin@example.com}
+      INSTALL_SECRET: ${INSTALL_SECRET:-$(openssl rand -hex 32)}
+      ADMIN_USER: ${ADMIN_USER:-ostadmin}
+      ADMIN_PASS: ${ADMIN_PASS:-Admin123!}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_FIRSTNAME: ${ADMIN_FIRSTNAME:-Admin}
+      ADMIN_LASTNAME: ${ADMIN_LASTNAME:-User}
+      HTTP_PORT: "8080"
+      PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-256M}
+      PHP_UPLOAD_MAX_SIZE: ${PHP_UPLOAD_MAX_SIZE:-25M}
+      TZ: ${TZ:-UTC}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/scp/login.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    networks:
+      - osticket-net
+
+  cron:
+    build: ./cron
+    container_name: osticket-cron
+    restart: unless-stopped
+    depends_on:
+      - osticket
+    environment:
+      OSTICKET_URL: "http://osticket:8080"
+      CRON_KEY: ${CRON_KEY:-}
+    networks:
+      - osticket-net
+
+volumes:
+  mysql_data:
+
+networks:
+  osticket-net:
